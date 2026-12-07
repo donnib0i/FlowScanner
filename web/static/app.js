@@ -232,13 +232,144 @@ function renderVix(d){
   el.className='vix-pill '+(d.vix>=30?'fear':d.vix>=24?'elevated':d.vix<16?'calm':'');
 }
 
+// Tabs that failed the signal audit. Still fully working, reached from MORE,
+// so the bar shows MORE as the active section while one of them is open.
+const DEMOTED_TABS=['flow','scan','sectors','intel','gex','uoa'];
 function showTab(n,btn){
   document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('tab-'+n).classList.add('active');
-  btn.classList.add('active');
+  const shown=DEMOTED_TABS.indexOf(n)>=0?document.getElementById('tb-more'):btn;
+  (shown||btn).classList.add('active');
+  // The call/put premium bias is a flow reading with no measured edge: only
+  // show it where the flow lives, not as a headline over every screen.
+  document.getElementById('topbar').classList.toggle('flow-on',n==='flow');
   if(n!=='flow') document.getElementById('flow-bar').classList.remove('on');
+  if(n==='more') loadEvidence();
 }
+function openMore(n){
+  showTab(n,document.getElementById('tb-'+n));
+  document.getElementById('content').scrollTop=0;
+}
+
+// ── EDGE: the only signals that beat their base rate ─────────────────────
+const EDGE_PLAIN={
+  move_high_vol:'Traded 1.4x+ its normal volume. Expect a bigger-than-usual range next session. Size for movement, not direction.',
+  move_wide_range:'Moved 1.5x+ its average daily range. Big days cluster: the next session is likely big too. Direction is a coin flip.',
+};
+S.edge=null;S.evidence=null;
+function _pct(x){return x==null?'-':(x*100).toFixed(0)+'%'}
+function _edgeStatLine(st,lbl){
+  if(!st||!st.n) return null;
+  const d=document.createElement('div');d.className='edge-acc';
+  const k=document.createElement('span');k.className='edge-acc-k';k.textContent=lbl;
+  const v=document.createElement('span');v.className='edge-acc-v';
+  v.textContent='hit rate '+_pct(st.hit)+' vs '+_pct(st.base)+' base, n='+st.n.toLocaleString();
+  d.appendChild(k);d.appendChild(v);return d;
+}
+function renderEdge(d){
+  const box=document.getElementById('edge-cards');box.textContent='';
+  const cards=(d&&d.cards)||[];
+  if(!cards.length){
+    const e=document.createElement('div');e.className='empty-st';
+    const h=document.createElement('h3');h.textContent='No signal cleared the bar';
+    const p=document.createElement('p');p.textContent='The audit found nothing that beats its base rate. That is a result, not a bug.';
+    e.appendChild(h);e.appendChild(p);box.appendChild(e);return;
+  }
+  cards.forEach(function(c,i){
+    const card=document.createElement('div');card.className='edge-card';
+    const top=document.createElement('div');top.className='edge-top';
+    const rk=document.createElement('span');rk.className='edge-rank';rk.textContent=String(i+1).padStart(2,'0');
+    const nm=document.createElement('div');nm.className='edge-name';nm.textContent=c.label;
+    const kd=document.createElement('span');kd.className='edge-kind';
+    kd.textContent=c.kind==='move'?'MOVE SIZE':c.kind==='intraday'?'SAME DAY':'DIRECTION';
+    top.appendChild(rk);top.appendChild(nm);top.appendChild(kd);card.appendChild(top);
+    const big=document.createElement('div');big.className='edge-big';
+    const hv=document.createElement('span');hv.className='edge-hit';hv.textContent=_pct(c.stats.hit);
+    const bv=document.createElement('span');bv.className='edge-base';bv.textContent='vs '+_pct(c.stats.base)+' base';
+    big.appendChild(hv);big.appendChild(bv);card.appendChild(big);
+    const pl=document.createElement('p');pl.className='edge-plain';pl.textContent=EDGE_PLAIN[c.id]||c.claim||'';
+    card.appendChild(pl);
+    [_edgeStatLine(c.stats,'All tickers'),_edgeStatLine(c.index_stats,'SPY / QQQ')].forEach(function(x){if(x)card.appendChild(x)});
+    if(c.index&&c.index.length){
+      const ix=document.createElement('div');ix.className='edge-index';
+      c.index.forEach(function(x){
+        const s=document.createElement('span');s.className='edge-ix'+(x.firing?' on':'');
+        s.textContent=x.ticker+' '+(x.firing?'FIRING':'quiet')+' · '+x.rel_vol.toFixed(1)+'x vol · '+x.range_ratio.toFixed(1)+'x range';
+        ix.appendChild(s);
+      });
+      card.appendChild(ix);
+    }
+    const tk=c.tickers;
+    if(tk){
+      const wrap=document.createElement('div');wrap.className='edge-tickers';
+      if(!tk.length){
+        const n=document.createElement('div');n.className='edge-none';n.textContent='Nothing firing as of '+(d.as_of||'the last close')+'.';
+        wrap.appendChild(n);
+      }
+      tk.forEach(function(t){
+        const r=document.createElement('div');r.className='edge-tk';
+        const s=document.createElement('span');s.className='edge-tk-sym';s.textContent=t.ticker;
+        const m=document.createElement('span');m.className='edge-tk-meta';
+        m.textContent=(t.change_pct>=0?'+':'')+t.change_pct.toFixed(1)+'% · '+t.rel_vol.toFixed(1)+'x vol · '+t.range_ratio.toFixed(1)+'x range';
+        r.appendChild(s);r.appendChild(m);wrap.appendChild(r);
+      });
+      card.appendChild(wrap);
+    }
+    box.appendChild(card);
+  });
+  const meta=(d&&d.meta)||{};
+  const foot=document.getElementById('edge-foot');
+  foot.textContent='Tested on '+(meta.tickers||'?')+' tickers, '+(meta.first_date||'?')+' to '+(meta.last_date||'?')+
+    ' (yfinance daily). Kept only if: 300+ events, 100+ sessions, t ≥ 2.5 vs each ticker’s own base rate (clustered by date), and still ahead in the last 30% of sessions.'+
+    (d&&d.as_of?' Names as of the '+d.as_of+' close.':'');
+}
+async function loadEdge(live){
+  const btn=document.getElementById('edge-run-btn');
+  try{
+    if(live){btn.textContent='Scanning the universe…';btn.disabled=true;}
+    const r=await fetch(_pa(live?'/api/edge':'/api/edge/evidence'));
+    if(_handleAuth(r)) return;
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    if(!live){
+      S.evidence=d;
+      renderEdge({cards:d.kept.map(function(k){return Object.assign({},k,{tickers:null})}),meta:d.meta});
+    } else {
+      S.edge=d; renderEdge(d);
+    }
+  }catch(e){
+    toast('Edge: '+e.message,'err');
+  }finally{
+    btn.disabled=false;btn.textContent=live?'Refresh today’s names':'Find today’s names';
+  }
+}
+async function loadEvidence(){
+  if(!S.evidence){
+    try{const r=await fetch(_pa('/api/edge/evidence'));if(!r.ok)return;S.evidence=await r.json();}
+    catch(e){return}
+  }
+  const ev=S.evidence, by={};
+  ev.kept.concat(ev.demoted).forEach(function(x){by[x.id]=x});
+  document.querySelectorAll('.more-why[data-ev]').forEach(function(el){
+    const x=by[el.getAttribute('data-ev')]; if(!x||el.dataset.done) return;
+    el.dataset.done='1';
+    const s=document.createElement('span');s.className='more-acc';
+    s.textContent=x.verdict==='unmeasured'?'not measurable on free data':x.accuracy;
+    el.appendChild(document.createElement('br'));el.appendChild(s);
+  });
+  const list=document.getElementById('audit-list'); if(list.childNodes.length) return;
+  ev.kept.concat(ev.demoted).forEach(function(x){
+    const row=document.createElement('div');row.className='audit-row '+x.verdict;
+    const a=document.createElement('div');a.className='audit-lbl';a.textContent=x.label;
+    const v=document.createElement('span');v.className='audit-v';v.textContent=x.verdict.toUpperCase();
+    a.appendChild(v);
+    const b=document.createElement('div');b.className='audit-acc';b.textContent=x.accuracy;
+    const c=document.createElement('div');c.className='audit-why';c.textContent=x.reason||x.why||'';
+    row.appendChild(a);row.appendChild(b);row.appendChild(c);list.appendChild(row);
+  });
+}
+loadEdge(false);
 
 function tWhale(){
   S.whale=!S.whale;

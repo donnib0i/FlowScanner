@@ -806,6 +806,42 @@ async def api_universe(req: Request):
     _check_rate(req, "universe", limit=10, window=60)
     return {"quick": DEFAULT_FLOW_TICKERS, "full": get_universe()}
 
+
+@app.get("/api/edge/evidence")
+async def api_edge_evidence(req: Request):
+    """The signal audit, ranked: what is kept on the main view and why the rest
+    is not. Static (data/signal_evidence.json), so it is instant and free."""
+    _check_pin(req)
+    _check_rate(req, "edge_evidence", limit=30, window=60)
+    from core.signal_rank import ranked_evidence
+    out = ranked_evidence()
+    for row in out["kept"] + out["demoted"]:
+        row.pop("pred", None)
+    return JSONResponse(content=out)
+
+
+@app.get("/api/edge")
+async def api_edge(req: Request):
+    """Today's names firing a KEPT signal, judged on the last completed daily bar.
+    One shared build per 5 minutes, like /api/scan."""
+    _check_pin(req)
+    _check_rate(req, "edge", limit=6, window=60)
+
+    async def _build():
+        from core.edge_live import scan_edge
+        loop = asyncio.get_event_loop()
+        tickers = await loop.run_in_executor(None, get_universe)
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                board = await asyncio.wait_for(
+                    loop.run_in_executor(None, lambda: scan_edge(tickers)), timeout=150.0)
+            except asyncio.TimeoutError:
+                raise HTTPException(504, "Edge scan timed out")
+        board["last_updated"] = datetime.now().strftime("%H:%M:%S")
+        return board
+
+    return JSONResponse(content=await _shared("edge", 300, _build))
+
 def _attach_or_start(ticker_list: List[str]):
     """
     Join the scan already running, or start one.

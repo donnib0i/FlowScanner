@@ -47,7 +47,34 @@
   </div>
 </div>
 <div id="content">
-  <div class="tab-pane active" id="tab-flow">
+  <div class="tab-pane active" id="tab-edge">
+    <div class="edge-head">
+      <h1 class="edge-title">What actually predicts</h1>
+      <p class="edge-sub" id="edge-sub">Only signals that beat their base rate over years of history and held up out of sample. Everything else is under More.</p>
+    </div>
+    <div id="edge-cards"><div class="edge-loading">Loading the evidence&hellip;</div></div>
+    <button class="load-btn" id="edge-run-btn" onclick="loadEdge(true)">Find today&rsquo;s names</button>
+    <div class="edge-foot" id="edge-foot"></div>
+  </div>
+  <div class="tab-pane" id="tab-more">
+    <div class="edge-head">
+      <h1 class="edge-title">More tools</h1>
+      <p class="edge-sub">Still here and still working. None of these showed a measurable edge, so they are off the main view. Each line says what the test found.</p>
+    </div>
+    <div class="more-list">
+      <button class="more-row" onclick="openMore('flow')"><span class="more-name">Flow</span><span class="more-why" data-ev="flow_calls_voloi">Unusual options flow</span></button>
+      <button class="more-row" onclick="openMore('scan')"><span class="more-name">Scan</span><span class="more-why" data-ev="fwd_direction">Setup tiers and direction arrow</span></button>
+      <button class="more-row" onclick="openMore('sectors')"><span class="more-name">Sectors</span><span class="more-why" data-ev="laggard">Sector map and laggards</span></button>
+      <button class="more-row" onclick="openMore('intel')"><span class="more-name">Intel</span><span class="more-why" data-ev="darkpool_proxy">Macro, dark-pool proxy, insiders</span></button>
+      <button class="more-row" onclick="openMore('gex')"><span class="more-name">GEX</span><span class="more-why" data-ev="gex">Dealer gamma map</span></button>
+      <button class="more-row" onclick="openMore('uoa')"><span class="more-name">UOA</span><span class="more-why" data-ev="flow_puts_voloi">Unusual activity by sector</span></button>
+    </div>
+    <details class="audit-box">
+      <summary>Full signal audit</summary>
+      <div id="audit-list"></div>
+    </details>
+  </div>
+  <div class="tab-pane" id="tab-flow">
     <div class="filter-bar">
       <div class="seg" role="group" aria-label="Expiry window">
         <button class="seg-btn" id="fw-0dte" onclick="setFlowWin('0dte')" title="Signals whose top contract expires today, or with 25%+ of their flow in today's expiry">0DTE</button>
@@ -223,27 +250,23 @@
 </div>
 <div id="source-badge" style="text-align:center;padding:4px 0 0;font-size:9px;letter-spacing:.8px;color:#444">LOADING...</div>
 <div id="tabbar">
-  <button class="tab-btn active" onclick="showTab('flow',this)">
-    <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>FLOW
+  <button class="tab-btn active" id="tb-edge" onclick="showTab('edge',this)">
+    <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 14 15 20 7"/><polyline points="15 7 20 7 20 12"/></svg>EDGE
   </button>
-  <button class="tab-btn" onclick="showTab('scan',this)">
-    <svg viewBox="0 0 24 24"><polyline points="3 6 10 6 10 18"/><polyline points="14 6 21 6 21 18"/><line x1="3" y1="12" x2="21" y2="12"/></svg>SCAN
-  </button>
-  <button class="tab-btn" onclick="showTab('sectors',this)">
-    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>SECTORS
-  </button>
-  <button class="tab-btn" onclick="showTab('find',this)">
+  <button class="tab-btn" id="tb-find" onclick="showTab('find',this)">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>FIND
   </button>
-  <button class="tab-btn" onclick="showTab('intel',this)">
-    <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>INTEL
+  <button class="tab-btn" id="tb-more" onclick="showTab('more',this)">
+    <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>MORE
   </button>
-  <button class="tab-btn" onclick="showTab('gex',this)">
-    <svg viewBox="0 0 24 24"><path d="M3 18c3-9 6-9 9 0s6 9 9 0"/><line x1="12" y1="3" x2="12" y2="21"/></svg>GEX
-  </button>
-  <button class="tab-btn" onclick="showTab('uoa',this)">
-    <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>UOA
-  </button>
+  <!-- Demoted tabs: reached from MORE. Their code and panes are untouched;
+       showTab('gex') etc. still work, these buttons just aren't in the bar. -->
+  <button class="tab-btn tab-hidden" id="tb-flow" onclick="showTab('flow',this)" tabindex="-1">FLOW</button>
+  <button class="tab-btn tab-hidden" id="tb-scan" onclick="showTab('scan',this)" tabindex="-1">SCAN</button>
+  <button class="tab-btn tab-hidden" id="tb-sectors" onclick="showTab('sectors',this)" tabindex="-1">SECTORS</button>
+  <button class="tab-btn tab-hidden" id="tb-intel" onclick="showTab('intel',this)" tabindex="-1">INTEL</button>
+  <button class="tab-btn tab-hidden" id="tb-gex" onclick="showTab('gex',this)" tabindex="-1">GEX</button>
+  <button class="tab-btn tab-hidden" id="tb-uoa" onclick="showTab('uoa',this)" tabindex="-1">UOA</button>
 </div>
 </div>
 <div id="toast"></div>

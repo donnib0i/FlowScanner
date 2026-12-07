@@ -9,7 +9,7 @@ dead on production for as long as it existed.
 """
 from html.parser import HTMLParser
 
-TABS = ["flow", "scan", "sectors", "find", "uoa", "gex", "intel"]
+TABS = ["edge", "more", "flow", "scan", "sectors", "find", "uoa", "gex", "intel"]
 
 
 class _Panes(HTMLParser):
@@ -50,3 +50,16 @@ def test_every_tab_pane_hangs_off_content():
 
 def test_no_tab_pane_is_missing_from_the_template():
     assert set(_panes()) == {f"tab-{t}" for t in TABS}
+
+
+def test_main_bar_shows_only_edge_find_more_and_edge_is_landing():
+    import re
+    html = open("web/templates/index.html").read()
+    bar = html[html.index('<div id="tabbar">'):]
+    visible = re.findall(r'class="tab-btn(?: active)?" id="tb-(\w+)"', bar)
+    assert visible == ["edge", "find", "more"]
+    assert 'class="tab-pane active" id="tab-edge"' in html
+    # Demoted tabs are still reachable (code kept, just not in the bar).
+    for t in ("flow", "scan", "sectors", "intel", "gex", "uoa"):
+        assert f"showTab('{t}'" in bar
+        assert f"openMore('{t}')" in html
