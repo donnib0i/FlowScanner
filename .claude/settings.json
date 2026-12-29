@@ -4,32 +4,15 @@
   },
   "permissions": {
     "ask": [
-      "Bash(railway up*)",
-      "Bash(railway down*)",
-      "Bash(railway delete*)",
-      "Bash(railway rm*)",
-      "Bash(railway remove*)",
-      "Bash(railway redeploy*)",
-      "Bash(railway restart*)",
-      "Bash(railway deploy*)",
-      "Bash(railway deployment*)",
-      "Bash(railway variables*)",
-      "Bash(railway variable*)",
-      "Bash(railway domain*)",
-      "Bash(railway add*)",
-      "Bash(railway init*)",
-      "Bash(railway environment*)",
-      "Bash(railway env*)",
-      "Bash(railway service*)",
-      "Bash(railway volume*)",
-      "Bash(railway scale*)",
-      "Bash(railway connect*)",
-      "Bash(railway run*)",
-      "Bash(railway shell*)",
-      "Bash(railway api*)",
-      "Bash(railway postgres*)",
-      "Bash(railway mysql*)",
-      "Bash(railway mongo*)"
+      "Bash(railway *)",
+      "Bash(railway)",
+      "Bash(*railway-api.sh*)",
+      "Bash(*/railway *)",
+      "Bash(npx @railway/cli*)",
+      "PowerShell(railway *)",
+      "PowerShell(railway)",
+      "PowerShell(*railway-api.sh*)",
+      "PowerShell(npx @railway/cli*)"
     ]
   }
 }
